@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Sarguzasht Simulyatori — 4 Unsur</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #070a12;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #game-wrap {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #111827 0%, #05070d 100%);
+    }
+
+    canvas#gameCanvas {
+      width: 100vw;
+      height: 100vh;
+      object-fit: contain;
+      display: block;
+      background: #0b1220;
+    }
+
+    /* Yuqori ixcham HUD */
+    #hud {
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: rgba(10, 15, 28, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      backdrop-filter: blur(6px);
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: clamp(11px, 1.8vw, 14px);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: clamp(11px, 1.7vw, 13px);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Boshqaruv tugmalari (gorizontal o'yin uchun) */
+    #controls {
+      position: fixed;
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      bottom: max(10px, env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .pad {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .ctrl-btn {
+      width: clamp(56px, 9.5vw, 76px);
+      height: clamp(56px, 9.5vw, 76px);
+      border-radius: 18px;
+      background: rgba(15, 23, 42, 0.68);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      font-size: clamp(18px, 3vw, 26px);
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      touch-action: none;
+    }
+
+    .ctrl-btn.active,
+    .ctrl-btn:active {
+      background: rgba(56, 189, 248, 0.38);
+      border-color: #38bdf8;
+      transform: scale(0.94);
+    }
+
+    .ctrl-btn.fire.active,
+    .ctrl-btn.fire:active {
+      background: rgba(251, 146, 60, 0.45);
+      border-color: #fb923c;
+    }
+
+    /* Modal oynalar (Menyu / Qahramonlar / Game Over) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 16, 0.88);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 30;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal {
+      width: min(740px, 96vw);
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 18px;
+      padding: 18px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-title {
+      font-size: clamp(18px, 3vw, 25px);
+      font-weight: 900;
+      margin-bottom: 6px;
+      color: #f8fafc;
+    }
+
+    .modal-sub {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 14px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(130px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .hero-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .hero-card {
+      background: #1e293b;
+      border: 2px solid transparent;
+      border-radius: 14px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .hero-card.selected {
+      border-color: #38bdf8;
+      background: #172554;
+    }
+
+    .hero-card.locked {
+      opacity: 0.92;
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .orb-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    .hero-name {
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .hero-desc {
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.35;
+    }
+
+    .hero-action {
+      border: none;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #090d16;
+      background: #38bdf8;
+    }
+
+    .hero-card.locked .hero-action {
+      background: #facc15;
+    }
+
+    .hero-card.selected .hero-action {
+      background: #4ade80;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #f97316, #ef4444);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(239, 68, 68, 0.35);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+
+    .stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+
+    .stats-row span {
+      background: #1e293b;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="gameCanvas" width="1280" height="720"></canvas>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <div class="hud-pill" id="hudZone">ZONA 1: ZUMRAD O'RMON</div>
+      <div class="hud-pill" id="hudHp">❤️❤️❤️❤️❤️</div>
+      <div class="hud-pill" id="hudGems">💎 0</div>
+      <div class="hud-pill" id="hudDist">0 / 6500m</div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-btn" id="btnHeroes">🔥 Qahramonlar</button>
+      <button class="hud-btn" id="btnSound">🔊</button>
+    </div>
+  </div>
+
+  <!-- Boshqaruv tugmalari -->
+  <div id="controls">
+    <div class="pad">
+      <button class="ctrl-btn" id="btnLeft" aria-label="Ortga">◀</button>
+      <button class="ctrl-btn" id="btnRight" aria-label="Oldinga">▶</button>
+    </div>
+    <div class="pad">
+      <button class="ctrl-btn" id="btnJump" aria-label="Sakrash">▲</button>
+      <button class="ctrl-btn fire" id="btnShoot" aria-label="Shar otish">●</button>
+    </div>
+  </div>
+
+  <!-- Start / Qahramonlar oynasi -->
+  <div class="overlay" id="menuOverlay">
+    <div class="modal">
+      <div class="modal-title" id="menuTitle">Sarguzasht Simulyatori</div>
+      <div class="modal-sub">
+        Faqat siz yurganingizda yo‘l va dunyo siljiydi. Barcha 4 unsur qahramoni dumaloq shar otadi!
+      </div>
+
+      <div class="hero-grid" id="heroGrid"></div>
+
+      <div class="stats-row" id="menuStats"></div>
+
+      <button class="primary-btn" id="btnStart">O'YINNI BOSHLASH</button>
+    </div>
+  </div>
+
+  <!-- Game Over oynasi -->
+  <div class="overlay hidden" id="overOverlay">
+    <div class="modal">
+      <div class="modal-title">Yiqildingiz!</div>
+      <div class="modal-sub" id="overSummary"></div>
+      <div class="stats-row" id="overStats"></div>
+      <button class="primary-btn" id="btnRetry">QAYTA BOSHLASH</button>
+      <button class="hud-btn" style="width:100%; margin-top:8px; padding:10px;" id="btnOverHeroes">
+        Qahramon tanlash / Sotib olish
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      const W = 1280;
+      const H = 720;
+      const GROUND_Y = 585;
+
+      // 4 ta Unsur Qahramoni (barchasi dumaloq shar otadi)
+      const HEROES = [
+        {
+          id: "fire",
+          name: "OLOV",
+          cost: 0,
+          color: "#f97316",
+          glow: "#fb923c",
+          core: "#fef08a",
+          orbRadius: 12,
+          orbSpeed: 780,
+          cooldown: 0.28,
+          damage: 28,
+          speed: 350,
+          jump: -760,
+          pierce: 1,
+          desc: "Olovli dumaloq shar otadi. Boshidan ochiq."
+        },
+        {
+          id: "water",
+          name: "SUV",
+          cost: 120,
+          color: "#0ea5e9",
+          glow: "#38bdf8",
+          core: "#e0f2fe",
+          orbRadius: 13,
+          orbSpeed: 740,
+          cooldown: 0.30,
+          damage: 32,
+          speed: 365,
+          jump: -775,
+          pierce: 1,
+          desc: "Suv shari otadi, zarbasi kuchli va tez harakatlanadi."
+        },
+        {
+          id: "air",
+          name: "HAVO",
+          cost: 260,
+          color: "#34d399",
+          glow: "#6ee7b7",
+          core: "#ecfdf5",
+          orbRadius: 11,
+          orbSpeed: 980,
+          cooldown: 0.21,
+          damage: 25,
+          speed: 410,
+          jump: -830,
+          pierce: 1,
+          desc: "Juda tez uchuvchi havo shari otadi va baland sakraydi."
+        },
+        {
+          id: "earth",
+          name: "YER",
+          cost: 450,
+          color: "#eab308",
+          glow: "#facc15",
+          core: "#fef9c3",
+          orbRadius: 16,
+          orbSpeed: 670,
+          cooldown: 0.38,
+          damage: 52,
+          speed: 330,
+          jump: -745,
+          pierce: 3,
+          desc: "Og'ir yer shari otadi, 3 dushmanni teshib o'tadi."
+        }
+      ];
+
+      // Uzun va tobora qiyinlashib boruvchi zonalar
+      const ZONES = [
+        {
+          name: "ZONA 1: ZUMRAD O'RMON",
+          length: 6500,
+          skyTop: "#091d1a",
+          skyBot: "#134e4a",
+          hillFar: "#0f3d38",
+          hillNear: "#14532d",
+          groundTop: "#22c55e",
+          groundBody: "#14291d",
+          enemyHp: 45,
+          enemySpeed: 125,
+          spawnInterval: 1.45,
+          spikeChance: 0.28
+        },
+        {
+          name: "ZONA 2: OLOVLI G'OR",
+          length: 9500,
+          skyTop: "#1f0909",
+          skyBot: "#5c1616",
+          hillFar: "#3b0d0d",
+          hillNear: "#4c1212",
+          groundTop: "#f97316",
+          groundBody: "#29110d",
+          enemyHp: 78,
+          enemySpeed: 165,
+          spawnInterval: 1.15,
+          spikeChance: 0.36
+        },
+        {
+          name: "ZONA 3: MUZLI CHO'QQILAR",
+          length: 13000,
+          skyTop: "#08192c",
+          skyBot: "#164e63",
+          hillFar: "#0e3a52",
+          hillNear: "#155e75",
+          groundTop: "#38bdf8",
+          groundBody: "#0f2233",
+          enemyHp: 120,
+          enemySpeed: 205,
+          spawnInterval: 0.95,
+          spikeChance: 0.42
+        },
+        {
+          name: "ZONA 4: SOYA QAL'ASI",
+          length: 17500,
+          skyTop: "#130924",
+          skyBot: "#3b0764",
+          hillFar: "#260947",
+          hillNear: "#360d63",
+          groundTop: "#c084fc",
+          groundBody: "#190b29",
+          enemyHp: 175,
+          enemySpeed: 245,
+          spawnInterval: 0.78,
+          spikeChance: 0.48
+        }
+      ];
+
+      // Saqlangan ma'lumotlar (xavfsiz localStorage)
+      const STORAGE_KEY = "sarguzasht_4unsur_save_v1";
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              gems: Number.isFinite(parsed.gems) ? Math.max(0, Math.floor(parsed.gems)) : 0,
+              bestDist: Number.isFinite(parsed.bestDist) ? Math.max(0, Math.floor(parsed.bestDist)) : 0,
+              unlocked: Array.isArray(parsed.unlocked) && parsed.unlocked.length ? parsed.unlocked : ["fire"],
+              selected: parsed.selected || "fire",
+              sound: parsed.sound !== false
+            };
+          }
+        } catch (_) {}
+        return { gems: 0, bestDist: 0, unlocked: ["fire"], selected: "fire", sound: true };
+      }
+
+      const save = loadSave();
+      function persistSave() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+        } catch (_) {}
+      }
+
+      // Yengil Web Audio (faqat foydalanuvchi harakatidan keyin faollashadi)
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!save.sound) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, endFreq, duration, type = "sine", gainVal = 0.07) {
+        const ctxA = ensureAudio();
+        if (!ctxA) return;
+        const now = ctxA.currentTime;
+        const osc = ctxA.createOscillator();
+        const gain = ctxA.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+        }
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctxA.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      // O'yin holati
+      const state = {
+        mode: "menu", // "menu" | "playing" | "gameover"
+        worldX: 0,
+        zoneIndex: 0,
+        cycle: 1,
+        hp: 5,
+        maxHp: 5,
+        invulnTimer: 0,
+        shootTimer: 0,
+        spawnTimer: 0.8,
+        gemSpawnTimer: 1.1,
+        stepSoundTimer: 0,
+        shakeTimer: 0,
+        shakePower: 0,
+        zoneBannerTimer: 0,
+        zoneBannerText: "",
+        bossSpawned: false,
+        bossDefeated: false,
+        player: {
+          screenX: 250,
+          y: GROUND_Y,
+          vy: 0,
+          facing: 1,
+          onGround: true,
+          runPhase: 0,
+          moving: false
+        },
+        orbs: [],
+        enemies: [],
+        hazards: [],
+        gems: [],
+        particles: [],
+        boss: null
+      };
+
+      // Kirish boshqaruvi (klaviatura + sensorli tugmalar)
+      const input = {
+        left: false,
+        right: false,
+        jumpPressed: false,
+        shootHeld: false
+      };
+
+      function getCurrentHero() {
+        return HEROES.find((h) => h.id === save.selected) || HEROES[0];
+      }
+
+      function getZoneConfig() {
+        const base = ZONES[state.zoneIndex % ZONES.length];
+        const mult = 1 + (state.cycle - 1) * 0.45;
+        return {
+          name: state.cycle > 1 ? `${base.name} (${state.cycle}-SIKL)` : base.name,
+          length: Math.round(base.length * (1 + (state.cycle - 1) * 0.25)),
+          skyTop: base.skyTop,
+          skyBot: base.skyBot,
+          hillFar: base.hillFar,
+          hillNear: base.hillNear,
+          groundTop: base.groundTop,
+          groundBody: base.groundBody,
+          enemyHp: Math.round(base.enemyHp * mult),
+          enemySpeed: Math.round(base.enemySpeed * (1 + (state.cycle - 1) * 0.15)),
+          spawnInterval: Math.max(0.45, base.spawnInterval / (1 + (state.cycle - 1) * 0.12)),
+          spikeChance: Math.min(0.6, base.spikeChance + (state.cycle - 1) * 0.04)
+        };
+      }
+
+      function startRun() {
+        ensureAudio();
+        const hero = getCurrentHero();
+        state.mode = "playing";
+        state.worldX = 0;
+        state.zoneIndex = 0;
+        state.cycle = 1;
+        state.maxHp = 5;
+        state.hp = state.maxHp;
+        state.invulnTimer = 0;
+        state.shootTimer = 0;
+        state.spawnTimer = 0.7;
+        state.gemSpawnTimer = 0.9;
+        state.stepSoundTimer = 0;
+        state.shakeTimer = 0;
+        state.shakePower = 0;
+        state.bossSpawned = false;
+        state.bossDefeated = false;
+        state.boss = null;
+
+        state.orbs = [];
+        state.enemies = [];
+        state.hazards = [];
+        state.gems = [];
+        state.particles = [];
+
+        state.player.screenX = 250;
+        state.player.y = GROUND_Y;
+        state.player.vy = 0;
+        state.player.facing = 1;
+        state.player.onGround = true;
+        state.player.runPhase = 0;
+        state.player.moving = false;
+
+        showZoneBanner(ZONES[0].name);
+        document.getElementById("menuOverlay").classList.add("hidden");
+        document.getElementById("overOverlay").classList.add("hidden");
+        playTone(320, 560, 0.16, "triangle", 0.08);
+        updateHud();
+      }
+
+      function showZoneBanner(text) {
+        state.zoneBannerText = text;
+        state.zoneBannerTimer = 2.4;
+      }
+
+      function triggerGameOver() {
+        state.mode = "gameover";
+        const dist = Math.floor(state.worldX / 10);
+        if (dist > save.bestDist) {
+          save.bestDist = dist;
+          persistSave();
+        }
+        const zc = getZoneConfig();
+        document.getElementById("overSummary").textContent =
+          `Siz ${zc.name} hududida ${dist}m masofani bosib o'tdingiz.`;
+        document.getElementById("overStats").innerHTML = `
+          <span>Bosib o'tilgan: <b>${dist}m</b></span>
+          <span>Eng yaxshi rekord: <b>${save.bestDist}m</b></span>
+          <span>Kristallar: <b>💎 ${save.gems}</b></span>
+        `;
+        document.getElementById("overOverlay").classList.remove("hidden");
+        playTone(260, 85, 0.35, "sawtooth", 0.08);
+      }
+
+      function spawnParticles(x, y, color, count = 8, speed = 220) {
+        if (state.particles.length > 160) return;
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 40 + Math.random() * speed;
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 50,
+            r: 3 + Math.random() * 4,
+            color,
+            life: 0.28 + Math.random() * 0.25,
+            maxLife: 0.53
+          });
+        }
+      }
+
+      function fireOrb() {
+        if (state.shootTimer > 0) return;
+        const hero = getCurrentHero();
+        const p = state.player;
+        state.shootTimer = hero.cooldown;
+
+        const muzzleX = p.screenX + p.facing * 32;
+        const muzzleY = p.y - 46;
+
+        state.orbs.push({
+          x: muzzleX,
+          y: muzzleY,
+          vx: p.facing * hero.orbSpeed,
+          vy: 0,
+          r: hero.orbRadius,
+          dmg: hero.damage,
+          pierce: hero.pierce,
+          color: hero.color,
+          glow: hero.glow,
+          core: hero.core,
+          life: 1.8
+        });
+
+        spawnParticles(muzzleX, muzzleY, hero.glow, 4, 120);
+        playTone(hero.id === "air" ? 720 : 480, 220, 0.09, "sine", 0.055);
+      }
+
+      function damagePlayer(amount) {
+        if (state.invulnTimer > 0 || state.mode !== "playing") return;
+        state.hp = Math.max(0, state.hp - amount);
+        state.invulnTimer = 1.05;
+        state.shakeTimer = 0.24;
+        state.shakePower = 9;
+        spawnParticles(state.player.screenX, state.player.y - 42, "#ef4444", 12, 260);
+        playTone(190, 90, 0.2, "square", 0.07);
+        updateHud();
+        if (state.hp <= 0) {
+          triggerGameOver();
+        }
+      }
+
+      function spawnEnemy(zc) {
+        if (state.enemies.length > 14) return;
+        const fromRight = Math.random() < 0.78;
+        const x = fromRight ? W + 50 : -50;
+        const dir = fromRight ? -1 : 1;
+        const flying = state.zoneIndex >= 1 && Math.random() < 0.35;
+        state.enemies.push({
+          x,
+          y: flying ? GROUND_Y - 95 - Math.random() * 75 : GROUND_Y,
+          vx: dir * zc.enemySpeed * (0.85 + Math.random() * 0.35),
+          r: flying ? 22 : 25,
+          hp: zc.enemyHp,
+          maxHp: zc.enemyHp,
+          flying,
+          phase: Math.random() * Math.PI * 2,
+          gemReward: 8 + state.zoneIndex * 4
+        });
+      }
+
+      function spawnHazard(zc) {
+        if (state.hazards.length > 10) return;
+        state.hazards.push({
+          x: W + 60,
+          y: GROUND_Y,
+          w: 44,
+          h: 34,
+          gemReward: 5 + state.zoneIndex * 2
+        });
+      }
+
+      function spawnGem() {
+        if (state.gems.length > 18) return;
+        const air = Math.random() < 0.5;
+        state.gems.push({
+          x: W + 40,
+          y: air ? GROUND_Y - 120 - Math.random() * 90 : GROUND_Y - 22,
+          r: 11,
+          val: 6 + state.zoneIndex * 3,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      function spawnBoss(zc) {
+        state.bossSpawned = true;
+        state.bossDefeated = false;
+        const bossHp = Math.round(zc.enemyHp * 11);
+        state.boss = {
+          x: W - 180,
+          y: GROUND_Y - 78,
+          r: 68,
+          hp: bossHp,
+          maxHp: bossHp,
+          dir: -1,
+          speed: 140 + state.zoneIndex * 25,
+          attackTimer: 1.5,
+          phase: 0,
+          gemReward: 65 + state.zoneIndex * 35
+        };
+        showZoneBanner("BOSS KELDI!");
+        playTone(140, 75, 0.45, "sawtooth", 0.09);
+      }
+
+      function advanceZone() {
+        state.zoneIndex += 1;
+        if (state.zoneIndex >= ZONES.length) {
+          state.zoneIndex = 0;
+          state.cycle += 1;
+        }
+        state.worldX = 0;
+        state.bossSpawned = false;
+        state.bossDefeated = false;
+        state.boss = null;
+        state.enemies = [];
+        state.hazards = [];
+        state.hp = Math.min(state.maxHp, state.hp + 2);
+        save.gems += 25 * state.cycle;
+        persistSave();
+
+        const zc = getZoneConfig();
+        showZoneBanner(zc.name);
+        playTone(440, 880, 0.28, "triangle", 0.08);
+      }
+
+      function update(dt) {
+        const clampedDt = Math.min(dt, 0.05);
+
+        if (state.zoneBannerTimer > 0) {
+          state.zoneBannerTimer = Math.max(0, state.zoneBannerTimer - clampedDt);
+        }
+        if (state.shakeTimer > 0) {
+          state.shakeTimer = Math.max(0, state.shakeTimer - clampedDt);
+        }
+
+        if (state.mode !== "playing") return;
+
+        const hero = getCurrentHero();
+        const zc = getZoneConfig();
+        const p = state.player;
+
+        if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - clampedDt);
+        if (state.shootTimer > 0) state.shootTimer = Math.max(0, state.shootTimer - clampedDt);
+
+        // Gorizontal yurish: faqat tugma bosilganda dunyo va yo'l siljiydi
+        let moveDir = 0;
+        if (input.left) moveDir -= 1;
+        if (input.right) moveDir += 1;
+
+        p.moving = moveDir !== 0;
+        if (p.moving) {
+          p.facing = moveDir;
+          const dx = moveDir * hero.speed * clampedDt;
+
+          // Faqat oldinga yurganda masofa oshadi
+          if (moveDir > 0) {
+            state.worldX += dx;
+          } else {
+            state.worldX = Math.max(0, state.worldX + dx);
+          }
+
+          // Dunyo va yo'l siljishi (qahramon o'rnida turib yuguradi, fon va yo'lak siljiydi)
+          for (let i = state.enemies.length - 1; i >= 0; i--) {
+            state.enemies[i].x -= dx;
+          }
+          for (let i = state.hazards.length - 1; i >= 0; i--) {
+            state.hazards[i].x -= dx;
+          }
+          for (let i = state.gems.length - 1; i >= 0; i--) {
+            state.gems[i].x -= dx;
+          }
+          for (let i = state.particles.length - 1; i >= 0; i--) {
+            state.particles[i].x -= dx * 0.7;
+          }
+
+          if (p.onGround) {
+            p.runPhase += clampedDt * 15;
+            state.stepSoundTimer -= clampedDt;
+            if (state.stepSoundTimer <= 0) {
+              state.stepSoundTimer = 0.23;
+              playTone(135, 95, 0.04, "sine", 0.025);
+            }
+          }
+        } else {
+          // Turganda oyoqlar sokin holatga qaytadi
+          p.runPhase = 0;
+          state.stepSoundTimer = 0.05;
+        }
+
+        // Sakrash va gravitatsiya
+        if (input.jumpPressed && p.onGround) {
+          p.vy = hero.jump;
+          p.onGround = false;
+          spawnParticles(p.screenX, GROUND_Y, zc.groundTop, 6, 130);
+          playTone(250, 520, 0.14, "sine", 0.06);
+        }
+        input.jumpPressed = false;
+
+        if (!p.onGround) {
+          p.vy += 1950 * clampedDt;
+          p.y += p.vy * clampedDt;
+          if (p.y >= GROUND_Y) {
+            p.y = GROUND_Y;
+            p.vy = 0;
+            p.onGround = true;
+            spawnParticles(p.screenX, GROUND_Y, zc.groundTop, 5, 110);
+          }
+        }
+
+        // Dumaloq shar otish
+        if (input.shootHeld) {
+          fireOrb();
+        }
+
+        // Zona oxirida Boss chaqirish
+        if (!state.bossSpawned && state.worldX >= zc.length) {
+          spawnBoss(zc);
+        }
+
+        // Dushman, to'siq va kristall yaratish
+        if (!state.bossSpawned) {
+          state.spawnTimer -= clampedDt;
+          if (state.spawnTimer <= 0) {
+            state.spawnTimer = zc.spawnInterval * (0.8 + Math.random() * 0.45);
+            if (Math.random() < zc.spikeChance) {
+              spawnHazard(zc);
+            } else {
+              spawnEnemy(zc);
+            }
+          }
+        }
+
+        state.gemSpawnTimer -= clampedDt;
+        if (state.gemSpawnTimer <= 0) {
+          state.gemSpawnTimer = 1.0 + Math.random() * 0.8;
+          spawnGem();
+        }
+
+        // Otilgan dumaloq sharlarni yangilash
+        for (let i = state.orbs.length - 1; i >= 0; i--) {
+          const o = state.orbs[i];
+          o.x += o.vx * clampedDt;
+          o.y += o.vy * clampedDt;
+          o.life -= clampedDt;
+
+          if (o.life <= 0 || o.x < -80 || o.x > W + 80) {
+            state.orbs.splice(i, 1);
+            continue;
+          }
+
+          // Bossga tegishi
+          if (state.boss && !state.bossDefeated) {
+            const dx = o.x - state.boss.x;
+            const dy = o.y - state.boss.y;
+            if (dx * dx + dy * dy <= (o.r + state.boss.r) * (o.r + state.boss.r)) {
+              state.boss.hp -= o.dmg;
+              spawnParticles(o.x, o.y, o.glow, 7, 190);
+              playTone(220, 120, 0.08, "triangle", 0.06);
+              o.pierce -= 1;
+              if (o.pierce <= 0) {
+                state.orbs.splice(i, 1);
+                continue;
+              }
+            }
+          }
+
+          // Dushmanlarga tegishi
+          for (let j = state.enemies.length - 1; j >= 0; j--) {
+            const e = state.enemies[j];
+            const ey = e.flying ? e.y + Math.sin(e.phase) * 14 : e.y - 24;
+            const dx = o.x - e.x;
+            const dy = o.y - ey;
+            if (dx * dx + dy * dy <= (o.r + e.r) * (o.r + e.r)) {
+              e.hp -= o.dmg;
+              spawnParticles(o.x, o.y, o.glow, 6, 170);
+              playTone(360, 180, 0.07, "sine", 0.05);
+
+              if (e.hp <= 0) {
+                save.gems += e.gemReward;
+                persistSave();
+                spawnParticles(e.x, ey, "#facc15", 11, 220);
+                state.enemies.splice(j, 1);
+              }
+
+              o.pierce -= 1;
+              if (o.pierce <= 0) {
+                state.orbs.splice(i, 1);
+                break;
+              }
+            }
+          }
+        }
+
+        // Dushmanlarni yangilash
+        for (let i = state.enemies.length - 1; i >= 0; i--) {
+          const e = state.enemies[i];
+          e.x += e.vx * clampedDt;
+          e.phase += clampedDt * 5;
+
+          const ey = e.flying ? e.y + Math.sin(e.phase) * 14 : e.y - 24;
+          const dx = p.screenX - e.x;
+          const dy = (p.y - 38) - ey;
+          if (dx * dx + dy * dy < (24 + e.r) * (24 + e.r)) {
+            damagePlayer(1);
+            state.enemies.splice(i, 1);
+            continue;
+          }
+
+          if (e.x < -160 || e.x > W + 160) {
+            state.enemies.splice(i, 1);
+          }
+        }
+
+        // Tikan / to'siqlarni yangilash
+        for (let i = state.hazards.length - 1; i >= 0; i--) {
+          const h = state.hazards[i];
+          const pxLeft = p.screenX - 18;
+          const pxRight = p.screenX + 18;
+          const pyBottom = p.y;
+          const hxLeft = h.x - h.w * 0.5;
+          const hxRight = h.x + h.w * 0.5;
+          const hyTop = h.y - h.h;
+
+          if (pxRight > hxLeft && pxLeft < hxRight && pyBottom > hyTop) {
+            damagePlayer(1);
+            state.hazards.splice(i, 1);
+            continue;
+          }
+
+          if (h.x < -140) {
+            state.hazards.splice(i, 1);
+          }
+        }
+
+        // Kristallarni yig'ish
+        for (let i = state.gems.length - 1; i >= 0; i--) {
+          const g = state.gems[i];
+          g.phase += clampedDt * 4;
+          const gy = g.y + Math.sin(g.phase) * 6;
+          const dx = p.screenX - g.x;
+          const dy = (p.y - 40) - gy;
+          if (dx * dx + dy * dy < 44 * 44) {
+            save.gems += g.val;
+            persistSave();
+            spawnParticles(g.x, gy, "#38bdf8", 6, 120);
+            playTone(660, 990, 0.07, "sine", 0.045);
+            state.gems.splice(i, 1);
+            continue;
+          }
+          if (g.x < -120) {
+            state.gems.splice(i, 1);
+          }
+        }
+
+        // Boss harakati
+        if (state.boss && !state.bossDefeated) {
+          const b = state.boss;
+          b.phase += clampedDt * 2.2;
+          b.x += b.dir * b.speed * clampedDt;
+          if (b.x > W - 130) {
+            b.x = W - 130;
+            b.dir = -1;
+          } else if (b.x < W * 0.52) {
+            b.x = W * 0.52;
+            b.dir = 1;
+          }
+          b.y = GROUND_Y - 78 + Math.sin(b.phase) * 28;
+
+          // Boss zarbasi (o'q shar)
+          b.attackTimer -= clampedDt;
+          if (b.attackTimer <= 0) {
+            b.attackTimer = Math.max(1.05, 1.9 - state.zoneIndex * 0.2);
+            state.enemies.push({
+              x: b.x - b.r,
+              y: b.y + 10,
+              vx: -(330 + state.zoneIndex * 55),
+              r: 18,
+              hp: 9999,
+              maxHp: 9999,
+              flying: true,
+              phase: 0,
+              gemReward: 0
+            });
+          }
+
+          // O'yinchi Bossga tegsa
+          const dx = p.screenX - b.x;
+          const dy = (p.y - 40) - b.y;
+          if (dx * dx + dy * dy < (26 + b.r) * (26 + b.r)) {
+            damagePlayer(1);
+          }
+
+          // Boss mag'lub bo'lsa keyingi zonaga o'tish
+          if (b.hp <= 0) {
+            state.bossDefeated = true;
+            save.gems += b.gemReward;
+            persistSave();
+            spawnParticles(b.x, b.y, "#f97316", 24, 320);
+            advanceZone();
+          }
+        }
+
+        // Zarralar
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.x += pt.vx * clampedDt;
+          pt.y += pt.vy * clampedDt;
+          pt.vy += 450 * clampedDt;
+          pt.life -= clampedDt;
+          if (pt.life <= 0) {
+            state.particles.splice(i, 1);
+          }
+        }
+
+        // Eng yaxshi masofa yangilanishi
+        const curDist = Math.floor(state.worldX / 10);
+        if (curDist > save.bestDist) {
+          save.bestDist = curDist;
+          persistSave();
+        }
+
+        updateHud();
+      }
+
+      function drawBackground(zc) {
+        const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+        sky.addColorStop(0, zc.skyTop);
+        sky.addColorStop(1, zc.skyBot);
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, GROUND_Y);
+
+        // Uzoq tog'lar (faqat worldX bo'yicha siljiydi)
+        const farScroll = (state.worldX * 0.14) % 480;
+        ctx.fillStyle = zc.hillFar;
+        for (let x = -480 - farScroll; x < W + 480; x += 480) {
+          ctx.beginPath();
+          ctx.moveTo(x, GROUND_Y);
+          ctx.lineTo(x + 140, GROUND_Y - 190);
+          ctx.lineTo(x + 280, GROUND_Y - 95);
+          ctx.lineTo(x + 400, GROUND_Y - 220);
+          ctx.lineTo(x + 480, GROUND_Y);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Yaqin tepaliklar
+        const nearScroll = (state.worldX * 0.35) % 360;
+        ctx.fillStyle = zc.hillNear;
+        for (let x = -360 - nearScroll; x < W + 360; x += 360) {
+          ctx.beginPath();
+          ctx.moveTo(x, GROUND_Y);
+          ctx.quadraticCurveTo(x + 110, GROUND_Y - 125, x + 220, GROUND_Y - 55);
+          ctx.quadraticCurveTo(x + 295, GROUND_Y - 110, x + 360, GROUND_Y);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Yo'lak / zamin
+        ctx.fillStyle = zc.groundBody;
+        ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+
+        ctx.fillStyle = zc.groundTop;
+        ctx.fillRect(0, GROUND_Y, W, 8);
+
+        // Yo'lakdagi chiziqlar (faqat yurganda siljiydi)
+        const tileScroll = state.worldX % 96;
+        ctx.fillStyle = "rgba(255,255,255,0.12)";
+        for (let x = -96 - tileScroll; x < W + 96; x += 96) {
+          ctx.fillRect(x, GROUND_Y + 24, 48, 6);
+        }
+      }
+
+      function drawPlayer(hero) {
+        const p = state.player;
+        if (state.invulnTimer > 0 && Math.floor(state.invulnTimer * 18) % 2 === 0) {
+          return;
+        }
+
+        const swing = p.moving && p.onGround ? Math.sin(p.runPhase) * 14 : 0;
+        const bob = p.moving && p.onGround ? Math.abs(Math.cos(p.runPhase)) * -4 : 0;
+
+        ctx.save();
+        ctx.translate(p.screenX, p.y + bob);
+        ctx.scale(p.facing, 1);
+
+        // Oyoqlar
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 7;
+        ctx.lineCap = "round";
+
+        ctx.beginPath();
+        ctx.moveTo(-6, -24);
+        ctx.lineTo(-6 - swing, 0);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(6, -24);
+        ctx.lineTo(6 + swing, 0);
+        ctx.stroke();
+
+        // Tana
+        ctx.fillStyle = hero.color;
+        ctx.beginPath();
+        ctx.roundRect(-16, -56, 32, 34, 9);
+        ctx.fill();
+
+        // Bosh
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath();
+        ctx.arc(0, -72, 16, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ko'z
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(6, -73, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Qo'lda tayyor shar nuri
+        ctx.fillStyle = hero.glow;
+        ctx.beginPath();
+        ctx.arc(24, -44, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawOrbs() {
+        for (const o of state.orbs) {
+          ctx.save();
+          ctx.fillStyle = o.glow;
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, o.r + 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = o.color;
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = o.core;
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, o.r * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawEntities() {
+        // Kristallar
+        for (const g of state.gems) {
+          const gy = g.y + Math.sin(g.phase) * 6;
+          ctx.save();
+          ctx.translate(g.x, gy);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillRect(-g.r * 0.7, -g.r * 0.7, g.r * 1.4, g.r * 1.4);
+          ctx.fillStyle = "#e0f2fe";
+          ctx.fillRect(-g.r * 0.3, -g.r * 0.3, g.r * 0.6, g.r * 0.6);
+          ctx.restore();
+        }
+
+        // Tikanlar
+        for (const h of state.hazards) {
+          ctx.fillStyle = "#f43f5e";
+          const spikes = 3;
+          const sw = h.w / spikes;
+          for (let i = 0; i < spikes; i++) {
+            const sx = h.x - h.w * 0.5 + i * sw;
+            ctx.beginPath();
+            ctx.moveTo(sx, h.y);
+            ctx.lineTo(sx + sw * 0.5, h.y - h.h);
+            ctx.lineTo(sx + sw, h.y);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // Dushmanlar
+        for (const e of state.enemies) {
+          const ey = e.flying ? e.y + Math.sin(e.phase) * 14 : e.y - 24;
+          ctx.save();
+          ctx.fillStyle = e.flying ? "#a855f7" : "#ef4444";
+          ctx.beginPath();
+          ctx.arc(e.x, ey, e.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(e.x - 6, ey - 3, 4, 0, Math.PI * 2);
+          ctx.arc(e.x + 6, ey - 3, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Boss
+        if (state.boss && !state.bossDefeated) {
+          const b = state.boss;
+          ctx.save();
+          ctx.fillStyle = "#dc2626";
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 4;
+          ctx.stroke();
+
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(b.x - 18, b.y - 10, 8, 0, Math.PI * 2);
+          ctx.arc(b.x + 18, b.y - 10, 8, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Boss jon chizig'i
+          const barW = 220;
+          const bx = b.x - barW * 0.5;
+          const by = b.y - b.r - 24;
+          ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+          ctx.fillRect(bx, by, barW, 12);
+          ctx.fillStyle = "#ef4444";
+          ctx.fillRect(bx, by, barW * Math.max(0, b.hp / b.maxHp), 12);
+          ctx.restore();
+        }
+
+        // Zarralar
+        for (const pt of state.particles) {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function render() {
+        const zc = getZoneConfig();
+        const hero = getCurrentHero();
+
+        ctx.save();
+        if (state.shakeTimer > 0) {
+          const sx = (Math.random() - 0.5) * state.shakePower * 2;
+          const sy = (Math.random() - 0.5) * state.shakePower * 2;
+          ctx.translate(sx, sy);
+        }
+
+        drawBackground(zc);
+        drawEntities();
+        drawOrbs();
+        drawPlayer(hero);
+
+        if (state.zoneBannerTimer > 0 && state.mode === "playing") {
+          ctx.globalAlpha = Math.min(1, state.zoneBannerTimer);
+          ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+          ctx.fillRect(W * 0.5 - 240, 115, 480, 56);
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(W * 0.5 - 240, 115, 480, 56);
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = "900 22px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(state.zoneBannerText, W * 0.5, 151);
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+      }
+
+      function updateHud() {
+        const zc = getZoneConfig();
+        const hero = getCurrentHero();
+        const meters = Math.floor(state.worldX / 10);
+        const targetMeters = Math.floor(zc.length / 10);
+
+        document.getElementById("hudZone").textContent = `${hero.name} • ${zc.name}`;
+        document.getElementById("hudHp").textContent = "❤️".repeat(state.hp) + "🖤".repeat(Math.max(0, state.maxHp - state.hp));
+        document.getElementById("hudGems").textContent = `💎 ${save.gems}`;
+        document.getElementById("hudDist").textContent = `${meters} / ${targetMeters}m`;
+        document.getElementById("btnSound").textContent = save.sound ? "🔊" : "🔇";
+      }
+
+      function renderHeroShop() {
+        const grid = document.getElementById("heroGrid");
+        grid.innerHTML = "";
+
+        HEROES.forEach((h) => {
+          const isUnlocked = save.unlocked.includes(h.id);
+          const isSelected = save.selected === h.id;
+
+          const card = document.createElement("div");
+          card.className = `hero-card ${isSelected ? "selected" : ""} ${!isUnlocked ? "locked" : ""}`;
+
+          const btnLabel = isSelected
+            ? "TANLANGAN"
+            : isUnlocked
+            ? "TANLASH"
+            : `SOTIB OLISH (${h.cost} 💎)`;
+
+          card.innerHTML = `
+            <div>
+              <div class="hero-top">
+                <span class="orb-dot" style="background:${h.color}; color:${h.glow};"></span>
+                <span class="hero-name">${h.name}</span>
+              </div>
+              <p class="hero-desc" style="margin-top:6px;">${h.desc}</p>
+            </div>
+            <button class="hero-action" type="button">${btnLabel}</button>
+          `;
+
+          card.querySelector(".hero-action").addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            ensureAudio();
+            if (isUnlocked) {
+              save.selected = h.id;
+              persistSave();
+              playTone(520, 680, 0.1, "sine", 0.05);
+              renderHeroShop();
+              updateHud();
+            } else if (save.gems >= h.cost) {
+              save.gems -= h.cost;
+              save.unlocked.push(h.id);
+              save.selected = h.id;
+              persistSave();
+              playTone(440, 880, 0.2, "triangle", 0.07);
+              renderHeroShop();
+              updateHud();
+            } else {
+              playTone(170, 120, 0.14, "square", 0.05);
+            }
+          });
+
+          grid.appendChild(card);
+        });
+
+        document.getElementById("menuStats").innerHTML = `
+          <span>Kristallar: <b>💎 ${save.gems}</b></span>
+          <span>Eng yaxshi masofa: <b>${save.bestDist}m</b></span>
+          <span>Zonalar: <b>4 ta uzun zona + Sikl</b></span>
+        `;
+      }
+
+      // Tugmalar va klaviatura ulanishi
+      function bindHoldButton(id, onDown, onUp) {
+        const el = document.getElementById(id);
+        const down = (e) => {
+          e.preventDefault();
+          ensureAudio();
+          el.classList.add("active");
+          onDown();
+        };
+        const up = (e) => {
+          if (e) e.preventDefault();
+          el.classList.remove("active");
+          onUp();
+        };
+        el.addEventListener("pointerdown", down);
+        el.addEventListener("pointerup", up);
+        el.addEventListener("pointercancel", up);
+        el.addEventListener("pointerleave", up);
+      }
+
+      bindHoldButton("btnLeft", () => { input.left = true; }, () => { input.left = false; });
+      bindHoldButton("btnRight", () => { input.right = true; }, () => { input.right = false; });
+      bindHoldButton("btnJump", () => { input.jumpPressed = true; }, () => {});
+      bindHoldButton("btnShoot", () => { input.shootHeld = true; fireOrb(); }, () => { input.shootHeld = false; });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = true;
+        if (e.code === "ArrowRight" || e.code === "KeyD") input.right = true;
+        if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") {
+          if (!e.repeat) input.jumpPressed = true;
+        }
+        if (e.code === "KeyJ" || e.code === "KeyF" || e.code === "Enter") {
+          input.shootHeld = true;
+          fireOrb();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = false;
+        if (e.code === "ArrowRight" || e.code === "KeyD") input.right = false;
+        if (e.code === "KeyJ" || e.code === "KeyF" || e.code === "Enter") input.shootHeld = false;
+      });
+
+      document.getElementById("btnStart").addEventListener("click", startRun);
+      document.getElementById("btnRetry").addEventListener("click", startRun);
+
+      document.getElementById("btnHeroes").addEventListener("click", () => {
+        if (state.mode === "playing") state.mode = "menu";
+        renderHeroShop();
+        document.getElementById("menuOverlay").classList.remove("hidden");
+      });
+
+      document.getElementById("btnOverHeroes").addEventListener("click", () => {
+        document.getElementById("overOverlay").classList.add("hidden");
+        renderHeroShop();
+        document.getElementById("menuOverlay").classList.remove("hidden");
+      });
+
+      document.getElementById("btnSound").addEventListener("click", () => {
+        save.sound = !save.sound;
+        persistSave();
+        updateHud();
+      });
+
+      // Boshlang'ich holat
+      renderHeroShop();
+      updateHud();
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = (now - lastTime) / 1000;
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
